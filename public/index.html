@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>쓰레기통 게임</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #8EC5FC, #E0C3FC);
+      margin: 0;
+      padding: 0;
+      text-align: center;
+      color: #333;
+    }
+    h1 {
+      margin-top: 30px;
+      font-size: 2.5rem;
+    }
+    .container {
+      max-width: 600px;
+      margin: 30px auto;
+      background: white;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 0 20px rgba(0,0,0,0.2);
+    }
+    button {
+      margin: 10px;
+      padding: 12px 20px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      background-color: #4CAF50;
+      color: white;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+    input[type="text"], select {
+      padding: 10px;
+      font-size: 1rem;
+      margin-top: 10px;
+      width: 80%;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+    #question {
+      font-size: 1.2rem;
+      margin: 20px 0;
+    }
+    #leaderboard {
+      text-align: left;
+      margin-top: 20px;
+    }
+    .hidden {
+      display: none;
+    }
+    .highlight {
+      color: #d35400;
+      font-weight: bold;
+    }
+    .correct {
+      color: green;
+    }
+    .wrong {
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🗑️ 쓰레기통 게임</h1>
+    <div id="start-screen">
+      <input type="text" id="username" placeholder="사용자 이름 입력" />
+      <button onclick="showRules()">게임 시작</button>
+    </div>
+    <div id="rules-screen" class="hidden">
+      <h2>📜 게임 규칙</h2>
+      <p>
+        - 1~9 → 10L<br/>
+        - 10~19 → 20L<br/>
+        - ...<br/>
+        - 80 이상은 모두 100L<br/>
+        - "히든 쓰레기통"은 무조건 <span class="highlight">50L</span>!<br/>
+        - 히든을 맞추면 <strong>점수 2배</strong> 적용!<br/>
+        - 빠를수록, 콤보일수록 <strong>보너스!</strong>
+      </p>
+      <button onclick="chooseDifficulty()">규칙 읽었어요!</button>
+    </div>
+    <div id="difficulty-screen" class="hidden">
+      <h2>난이도 선택</h2>
+      <select id="difficulty">
+        <option value="10">쉬움 (10초)</option>
+        <option value="7" selected>보통 (7초)</option>
+        <option value="5">어려움 (5초)</option>
+        <option value="3">하드코어 (3초)</option>
+        <option value="1">찬영라인 (1초)</option>
+      </select><br/>
+      <button onclick="startGame()">게임 시작!</button>
+    </div>
+    <div id="game-screen" class="hidden">
+      <h2 id="question">질문 표시</h2>
+      <input type="text" id="answer" placeholder="리터 수 입력" autocomplete="off"/>
+      <p id="timer">⏳ 남은 시간: <span id="time-remaining"></span>s</p>
+      <p id="feedback"></p>
+    </div>
+    <div id="result-screen" class="hidden">
+      <h2>🏁 게임 종료</h2>
+      <p id="final-score"></p>
+      <div id="leaderboard"></div>
+      <button onclick="resetGame()">🔁 다시 하기</button>
+    </div>
+  </div>
+  <script>
+    const leaderboardData = [];
+    let player = { name: '', score: 0 };
+    let difficulty = 7;
+    let currentQuestion = 0;
+    let combo = 0;
+    let hiddenBoost = false;
+    let timeLeft = 0;
+    let timerInterval = null;
+    let correctAnswer = 0;
+
+    function showRules() {
+      const name = document.getElementById("username").value.trim();
+      if (!name) {
+        alert("사용자 이름을 입력하세요!");
+        return;
+      }
+      player.name = name;
+      document.getElementById("start-screen").classList.add("hidden");
+      document.getElementById("rules-screen").classList.remove("hidden");
+    }
+
+    function chooseDifficulty() {
+      document.getElementById("rules-screen").classList.add("hidden");
+      document.getElementById("difficulty-screen").classList.remove("hidden");
+    }
+
+    function startGame() {
+      difficulty = parseInt(document.getElementById("difficulty").value);
+      document.getElementById("difficulty-screen").classList.add("hidden");
+      document.getElementById("game-screen").classList.remove("hidden");
+      player.score = 0;
+      combo = 0;
+      hiddenBoost = false;
+      currentQuestion = 0;
+      nextQuestion();
+    }
+
+    function nextQuestion() {
+      if (currentQuestion >= 10) {
+        endGame();
+        return;
+      }
+      document.getElementById("answer").value = '';
+      document.getElementById("feedback").textContent = '';
+      currentQuestion++;
+      let isHidden = Math.random() < 0.15;
+      let display, correct;
+      if (isHidden) {
+        display = "히든 쓰레기통";
+        correct = 50;
+        hiddenBoost = true;
+      } else {
+        let num = Math.floor(Math.random() * 100) + 1;
+        display = `인간: 쓰레기통은 ${num}L야 ㅎㅎ`;
+        correct = num >= 80 ? 100 : (Math.floor(num / 10) + 1) * 10;
+        hiddenBoost = false;
+      }
+      correctAnswer = correct;
+      document.getElementById("question").textContent = `문제 ${currentQuestion}: ${display}`;
+      timeLeft = difficulty;
+      document.getElementById("time-remaining").textContent = timeLeft;
+      timerInterval = setInterval(countdown, 1000);
+    }
+
+    function countdown() {
+      timeLeft--;
+      document.getElementById("time-remaining").textContent = timeLeft;
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        handleAnswer(null);
+      }
+    }
+
+    document.getElementById("answer").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        clearInterval(timerInterval);
+        handleAnswer(document.getElementById("answer").value.trim());
+      }
+    });
+
+    function handleAnswer(input) {
+      const feedback = document.getElementById("feedback");
+      let point = 0;
+      if (!input || isNaN(input)) {
+        feedback.innerHTML = `❌ 시간 초과 또는 잘못된 입력! 정답은 ${correctAnswer}L`;
+        combo = 0;
+        return setTimeout(nextQuestion, 2000);
+      }
+      if (parseInt(input) === correctAnswer) {
+        point = Math.max(100 - (difficulty - timeLeft) * 10, 10);
+        if (hiddenBoost) point *= 2;
+        combo++;
+        point += combo * 5;
+        player.score += point;
+        feedback.innerHTML = `✅ 정답! (+${point}점)`;
+      } else {
+        feedback.innerHTML = `❌ 오답! 정답은 ${correctAnswer}L`;
+        combo = 0;
+      }
+      setTimeout(nextQuestion, 2000);
+    }
+
+    function endGame() {
+      document.getElementById("game-screen").classList.add("hidden");
+      document.getElementById("result-screen").classList.remove("hidden");
+      document.getElementById("final-score").textContent = `${player.name}님의 최종 점수는 ${player.score}점입니다!`;
+      fetch('/api/score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: player.name, score: player.score })
+      }).then(() => loadLeaderboard());
+    }
+
+    function loadLeaderboard() {
+      fetch('/api/leaderboard')
+        .then(res => res.json())
+        .then(data => {
+          let boardHTML = "<h3>📊 온라인 순위표</h3><ol>";
+          data.forEach(p => {
+            boardHTML += `<li>${p.name} - ${p.score}점</li>`;
+          });
+          boardHTML += "</ol>";
+          document.getElementById("leaderboard").innerHTML = boardHTML;
+        });
+    }
+
+    function resetGame() {
+      document.getElementById("result-screen").classList.add("hidden");
+      document.getElementById("start-screen").classList.remove("hidden");
+      document.getElementById("username").value = "";
+    }
+  </script>
+</body>
+</html>
